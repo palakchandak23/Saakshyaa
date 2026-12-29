@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+from metrics import completeness, timer, compare
 
 DATA = Path(__file__).parent.parent / "data"
 STATE = DATA / "state.json"
@@ -85,7 +86,11 @@ def claims():
 @app.get("/claims/{claim}")
 def packet(claim: str):
     _, chain = get(claim)
-    return {"claim_id": claim, "synthetic": True, "parcel_centre": PARCELS[chain[0]["data"]["parcel"]], **chain[0]["data"], "evidence": evidence(chain),
+    with timer(claim, "saakshya"):
+        satellite(chain[0]["data"]["parcel"])  # re-read the data so that work is timed too
+        items = evidence(chain)
+    score = completeness({i["item"]: i["status"] for i in items})
+    return {"completeness": score, "claim_id": claim, "synthetic": True, "parcel_centre": PARCELS[chain[0]["data"]["parcel"]], **chain[0]["data"], "evidence": items,
             "events": chain, "final_hash": chain[-1]["hash"]}
 
 class Attestation(BaseModel):
@@ -149,6 +154,10 @@ def check(claim: str, h: str = ""):
 
 
 from fastapi.responses import FileResponse
+
+@app.get("/metrics")
+def metrics():
+    return compare() or {"message": "Time at least one claim with both methods."}
 
 @app.get("/flood.geojson")
 def flood_area():
