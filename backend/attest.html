@@ -1,11 +1,33 @@
-<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="font-family:sans-serif;max-width:420px;margin:auto;padding:16px">
+<!doctype html><meta charset="utf-8">
+<title>Attest claim</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<body>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f3f4f7;color:#12162b;padding:16px}
+main{max-width:420px;margin:auto;background:#fff;border:1px solid #dfe2ea;border-top:4px solid #c9a227;border-radius:8px;padding:22px}
+h2{font:700 23px/1.3 Georgia,'Times New Roman',serif;margin:0 0 10px}
+p{margin:12px 0}
+input:not([type=checkbox]):not([type=file]),select{width:100%;font:inherit;color:inherit;background:#fff;padding:11px 12px;border:1px solid #b9bdcc;border-radius:6px}
+select{margin-top:4px}
+input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin:0 6px 0 0}
+input[type=file]{width:100%;font:inherit;padding:14px;border:1px dashed #9aa0b5;border-radius:6px;background:#f8f9fb}
+button{display:block;width:100%;font:inherit;font-weight:600;padding:13px 16px;margin:10px 0 0;border:1px solid #12162b;border-radius:6px;background:#fff;color:#12162b;cursor:pointer}
+button.primary{background:#12162b;color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #1456c4;outline-offset:2px}
+#gps{background:#eef3fc;border:1px solid #cfdcf3;border-radius:6px;padding:10px 12px;font-size:14.5px}
+#msg{font-weight:600;text-align:center;margin-bottom:0}
+#msg:empty{display:none}
+</style>
+<main>
 <h2>Attest claim __CLAIM__</h2><p><b>Prototype: use made-up details only.</b></p>
 <p>Role <select id="role"><option>neighbour</option><option>official</option></select></p>
-<p><input id="name" placeholder="Made-up name"></p><p><input id="phone" placeholder="Fake phone number"></p>
+<p><input id="name" placeholder="Made-up name" aria-label="Made-up name"></p><p><input id="phone" placeholder="Fake phone number" aria-label="Fake phone number"></p>
 <p><label><input type="checkbox" id="sim" checked> Use simulated location (near parcel)</label></p>
 <button onclick="send(true)">I confirm they farm this plot</button> <button onclick="send(false)">I disagree</button>
-<p id="msg"></p>
+<p id="msg" role="status"></p>
+</main>
 <script>
 async function send(confirms){
   if(!name_.value||!phone.value){msg.textContent="Enter a name and phone";return}

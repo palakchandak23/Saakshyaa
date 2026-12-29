@@ -4,23 +4,59 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
-body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f2f3f7;color:#12162b}
-header{background:#12162b;color:#fff;padding:12px 20px;border-bottom:4px solid #c9a227}
-header b{font-size:22px;font-family:Georgia,serif;margin-right:16px}
-.sim{background:#fdf1cc;padding:6px 20px}
-main{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px}
-@media(max-width:900px){main{grid-template-columns:1fr}}
-section,nav{background:#fff;border:1px solid #d9dbe4;padding:14px}
-h2,h3{font-family:Georgia,serif;margin:0 0 8px}
-button{font:inherit;padding:8px 12px;border:1px solid #12162b;background:#fff;color:#12162b;cursor:pointer;margin:0 6px 6px 0}
-nav button{display:block;width:100%;text-align:left}
-nav button.on{background:#12162b;color:#fff}
-.item{border-left:6px solid;padding:4px 10px;margin:8px 0}
-.present{border-color:#1b7a3a}.missing{border-color:#b3261e}.uncertain{border-color:#c98a00}
-.item small{display:block;color:#555}
-#map{height:260px}#chart svg{width:100%}textarea{width:100%;box-sizing:border-box;font:inherit;margin:6px 0}
-#packet{margin:0 16px 16px}#packet li{margin:2px 0}input{font:inherit;width:6em}
-@media print{body{background:#fff}header,main,.np{display:none}#packet{margin:0;border:0}}
+:root{--ink:#12162b;--gold:#c9a227;--ground:#f3f4f7;--card:#fff;--line:#dfe2ea;--muted:#5b6072;--blue:#1456c4;--green:#1b7a3a;--amber:#c98a00;--red:#b3261e;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--ground);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;background:var(--ink);color:#d9dcea;padding:16px 24px;border-bottom:3px solid var(--gold)}
+header b{font:700 26px/1.2 var(--serif);color:#fff}
+.sim{background:#fdf4d8;border-bottom:1px solid #ecdca4;color:#5c4808;padding:7px 24px;font-size:13.5px}
+main,body>section{max-width:1480px;margin-inline:auto}
+main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:20px;padding:20px;align-items:start}
+main>div{display:flex;flex-direction:column;gap:20px;min-width:0}
+section,nav{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px}
+body>section{width:calc(100% - 40px);margin-block:0 20px}
+h2,h3{font-family:var(--serif);line-height:1.3;margin:0 0 10px}
+h2{font-size:21px}h3{font-size:17px}
+p{margin:8px 0}
+a{color:var(--blue);text-underline-offset:3px}
+small{color:var(--muted);font-size:13px;line-height:1.5}
+button{font:inherit;font-weight:600;padding:8px 14px;border:1px solid #b9bdcc;border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;margin:0 6px 6px 0}
+button:hover{border-color:var(--ink);background:#f6f7fa}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+nav{padding:12px;position:sticky;top:16px}
+nav p{margin:2px 6px 10px;color:var(--muted);font-size:13px}
+nav button{display:block;width:100%;text-align:left;margin:0 0 6px;border-color:transparent;font-weight:400;font-size:13.5px;padding:10px 12px}
+nav button::first-line{font-weight:600;font-size:15px}
+nav button:hover{border-color:var(--line)}
+nav button.on{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:inset 4px 0 0 var(--gold)}
+#score{color:var(--muted);margin:0 0 14px}
+.item{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:6px;padding:10px 14px;margin:10px 0;overflow-wrap:anywhere}
+.item>b{display:inline-block}.item>b::first-letter{text-transform:uppercase}
+.item small{display:block;margin-top:3px}
+.item small b{color:var(--ink)}
+.present{--c:var(--green)}.uncertain{--c:var(--amber);background:#fffbf0}.missing{--c:var(--red);background:#fdf6f5}
+.item img{border-radius:4px;margin-bottom:6px}
+textarea{display:block;width:100%;min-height:84px;resize:vertical;font:inherit;color:inherit;padding:10px 12px;border:1px solid #b9bdcc;border-radius:6px;margin:6px 0 12px}
+button[onclick*="approve"]{border-color:var(--green);color:var(--green)}
+button[onclick*="need_more"]{border-color:var(--amber);color:#7a5400}
+button[onclick*="reject"]{border-color:var(--red);color:var(--red)}
+#log{color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-bottom:0}
+#map{height:340px;border-radius:6px;margin-bottom:8px;z-index:0}
+#qr img,#qr canvas,#pqr img,#pqr canvas{max-width:100%}
+#qr,#pqr{margin:10px 0}
+#hash{display:block;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#chart{overflow-x:auto}#chart svg{width:100%;min-width:640px;height:auto}
+summary{cursor:pointer;font-weight:600}
+#packet{padding:28px clamp(18px,4vw,44px)}
+#packet h2{border-bottom:2px solid var(--ink);padding-bottom:8px}
+#packet h3{margin:24px 0 8px}
+#packet p,#packet ul{max-width:80ch}
+#packet li{margin:4px 0}#packet li>b:first-child{display:inline-block}#packet li>b:first-child::first-letter{text-transform:uppercase}#packet li small{display:block}
+#packet input{font:inherit;width:6em;padding:5px 8px;border:1px solid #b9bdcc;border-radius:6px}
+#packet>button{background:var(--ink);border-color:var(--ink);color:#fff;margin-top:12px}
+@media(max-width:1100px){main{grid-template-columns:220px minmax(0,1fr)}main>div{grid-column:2}nav{grid-row:1/span 2}}
+@media(max-width:760px){header,.sim{padding-inline:16px}main{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}main>div{grid-column:auto;gap:12px}nav{grid-row:auto;position:static}section{padding:16px}body>section{width:calc(100% - 24px);margin-bottom:12px}}
+@media print{body{background:#fff}header,main,.np{display:none}#packet{width:auto;margin:0;border:0;padding:0}.item{break-inside:avoid}h3{break-after:avoid}}
 </style>
 <header><b>Saakshya</b>Draft claim files. The officer decides.</header>
 <div class="sim">Prototype: farmers, parcels, claims, attestations and locations are synthetic or simulated.</div>
@@ -41,7 +77,7 @@ nav button.on{background:#12162b;color:#fff}
 <section><h3>Verify this packet</h3><div id="qr"></div><p><a id="vlink" target="_blank">Open verify page</a></p><small id="hash" style="word-break:break-all"></small></section>
 </div>
 </main>
-<section class="np" style="margin:0 16px 16px"><h2>Crop history: before and after the flood</h2><div id="chart"></div></section>
+<section class="np"><h2>Crop history: before and after the flood</h2><div id="chart"></div></section>
 <section id="packet"><h2>Claim packet</h2><div id="pk"></div>
 <h3>Claim-preparation time (timed by the team, one sample claim)</h3>
 <p>Manual: <input id="tm" type="number" min="0" step="0.1" oninput="timing()"> min. With Saakshya: <input id="ts" type="number" min="0" step="0.1" oninput="timing()"> min. <b id="tr"></b></p>
