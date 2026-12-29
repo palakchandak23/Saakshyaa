@@ -69,12 +69,3 @@ Contains modified Copernicus Sentinel data (2025).
 - **Manual baseline:** a team member builds the same evidence, gaps and uncertainties list from the CSV files and claim notes, without the dashboard.
 - **Traceability:** every evidence item shows a source and time; events are hash-chained. The time on an evidence item is when the claim file was created.
 
-## Limitations
-- 10 m pixels are unreliable on very small plots.
-- Flood thresholds are not field-validated.
-- A change in NDVI does not by itself prove flood damage.
-- "Geotag present" only means a location was submitted; "parcel match" checks it.
-- Parcels are matched by distance to the centre point (60 m), not the full boundary.
-- No login or identity check. Phone numbers and locations can be faked.
-- The hash chain detects edits to stored events, but someone who can rewrite the whole file could rebuild it.
-- Data is stored in a local JSON file.
