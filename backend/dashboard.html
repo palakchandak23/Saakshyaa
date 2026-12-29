@@ -29,6 +29,8 @@ nav button.on{background:#12162b;color:#fff}
 <div>
 <section><h2 id="title">Loading</h2><p id="score"></p><div id="items"></div>
 <p><a id="attest" target="_blank">Open attestation page</a> · <button onclick="show(cur)">Refresh</button></p></section>
+<section><h3>Field photo proof</h3><p><small>Supporting evidence only. It does not approve or reject a claim.</small></p>
+<div id="pqr"></div><p><a id="plink" target="_blank">Open photo capture page</a></p><small id="pnote"></small><div id="photos"></div></section>
 <section><h3>Officer decision</h3><textarea id="note" placeholder="Reason for your decision"></textarea>
 <button onclick="decide('approve')">Approve</button><button onclick="decide('need_more')">Need more evidence</button><button onclick="decide('reject')">Reject</button>
 <p id="log"></p></section>
@@ -61,6 +63,12 @@ async function show(id){
   $('attest').href='/attest/'+id;
   $('log').innerHTML=p.events.filter(e=>e.kind==='decision').map(e=>`${esc(e.time)}: <b>${esc(e.data.decision)}</b> ${esc(e.data.note)}`).join('<br>')||'No decision yet.';
   chart(p.satellite.ndvi);
+  const purl=`${location.origin}/photo/${id}`;
+  $('pqr').innerHTML='';
+  if(window.QRCode)new QRCode($('pqr'),{text:purl,width:150,height:150,correctLevel:QRCode.CorrectLevel.M});
+  $('plink').href=purl;
+  $('pnote').textContent=location.protocol==='https:'?'Scan with a phone, then press Refresh.':'A phone needs HTTPS for location: open this dashboard through the tunnel address before scanning (see README).';
+  $('photos').innerHTML=photoList(p);
   packet(p);
   const url=`${location.origin}/check/${id}?h=${p.final_hash}`;
   $('qr').innerHTML='';
@@ -77,6 +85,10 @@ async function show(id){
     L.circleMarker(p.geotag,{radius:6,color:'#b3261e'}).addTo(layer);
     map.fitBounds([p.parcel_centre,p.geotag],{maxZoom:16,padding:[30,30]});
   }
+}
+function photoList(p){
+  return p.events.filter(e=>e.kind==='photo').map(e=>{const d=e.data,src=`/claims/${p.claim_id}/photo/${d.sha256}`;
+    return `<div class="item ${d.result==='Inside parcel'?'present':d.result==='Uncertain'?'uncertain':'missing'}"><a href="${src}" target="_blank"><img src="${src}" alt="Field photo" style="max-width:200px;max-height:200px"></a><br><b>${esc(d.result)}</b>${d.result==='Outside parcel'?`, ${d.distance_m} m outside`:''}<small>GPS ${d.location[0].toFixed(6)}, ${d.location[1].toFixed(6)} (accuracy ${d.accuracy_m} m). Received ${esc(e.time)}</small><small style="word-break:break-all">Photo SHA-256: ${d.sha256}</small></div>`}).join('')||'<p>No field photo yet.</p>';
 }
 function chart(d){
   if(!d.length){$('chart').textContent='No clear optical readings for this parcel.';return}
@@ -118,9 +130,10 @@ function packet(p){
   const dec=p.events.filter(e=>e.kind==='decision').map(e=>`<li>${esc(e.data.decision)}: ${esc(e.data.note)}, ${esc(e.time)}</li>`).join('')||'<li>Pending</li>';
   $('pk').innerHTML=`<p>Claim ${p.claim_id}, ${esc(p.farmer)}, parcel ${p.parcel}. Synthetic claim.</p>
   <p><b>Evidence completeness: ${p.evidence.filter(i=>i.status==='present').length} of 6 present</b></p>
-  <h3>Crop history (mean NDVI)</h3><p>Before (1 Aug to 21 Sep 2025): ${mean(before)}, ${before.length} readings. After (22 Sep to 31 Oct 2025): ${mean(after)}, ${after.length} readings. Flooded share of parcel: ${(p.satellite.flood_share*100).toFixed(0)}%.</p>
+  <h3>Crop history (mean NDVI)</h3><p>Before (1 Aug to 21 Sep 2025): ${mean(before)}, ${before.length} readings. After (22 Sep to 31 Oct 2025): ${mean(after)}, ${after.length} readings. Flooded share of parcel: ${p.parcel==='T1'?'no satellite data (test parcel)':(p.satellite.flood_share*100).toFixed(0)+'%'}.</p>
   <h3>Radar and optical cross-check</h3><p>${cross(p)}</p>
   <h3>Attestations</h3><ul>${att}</ul>
+  <h3>Field photo proof (supporting evidence, not counted in the six items)</h3>${photoList(p)}<p><small>Location is reported by the sending phone and can be faked. The hash shows the file is unchanged since upload, not when or where it was taken.</small></p>
   <h3>Evidence</h3>${list('present')}<h3>Gaps</h3>${list('missing')}<h3>Uncertainties</h3>${list('uncertain')}
   <h3>Limitations</h3><p>Parcels, claims and attestations are synthetic or simulated. 10 m pixels are unreliable on tiny plots. Flood thresholds are not field-validated. An NDVI change alone does not prove flood damage.</p>
   <h3>Officer decision</h3><ul>${dec}</ul><p style="word-break:break-all">SHA-256: ${p.final_hash}</p>`;
