@@ -8,6 +8,14 @@ Incursion 2027, Final Hour, FH03: Disaster Compensation Claim Reconstruction Usi
 > Prototype. Farmers, parcels, claims, attestations and locations are synthetic or simulated.
 > No real personal data and no payments.
 
+## Problem
+
+Floods and fires destroy ownership papers, crop records and IDs, and many tenants and sharecroppers never had them. Farmers then struggle to prove who farmed which plot, claims stall, and officers have to build files by hand with no traceable evidence trail.
+
+Core question: How do we rebuild a credible, officer-reviewable claim file when the paper trail is gone?
+
+Who is affected: small, marginal, tenant and sharecropper farmers, women farmers, and claim officers.
+
 ## Features
 - Six evidence items, each marked present, missing or uncertain, with a reason and source
 - Crop history (NDVI) before and after the flood
@@ -33,6 +41,25 @@ Open http://127.0.0.1:8000/ (internet is needed for the map and QR code).
 To reset attestations and decisions, delete `data/state.json`.
 
 To scan the QR from a phone on the same Wi-Fi, add `--host 0.0.0.0` to the last command and open the dashboard using the computer's IPv4 address.
+
+## Solution
+
+Saakshya builds a draft claim file from three independent kinds of evidence:
+
+**Evidence	What it does**
+**Satellite**	Sentinel-2 NDVI crop history and Sentinel-1 radar flood extent, before and after the event
+**Parcel**	Matches the claim geotag to a land parcel and flags mismatches
+**People**	Neighbours and the village official attest by mobile link, under quorum rules
+
+Every item carries a source. The packet lists what is present, what is missing and what is uncertain.
+
+## Key features
+**Gap-first review:** missing and uncertain evidence is shown up front.
+**Radar and optical cross-check:** radar sees flooding through cloud, NDVI shows vegetation, and disagreement lowers confidence.
+**Tenant-friendly proof:** attestations link a cultivator to a plot when no title or record exists.
+**Collusion-resistant attestation:** quorum, independence and geotag-distance checks.
+**Tamper-evident record:** hash-chained events with QR verification.
+**Evidence before the field visit:** satellite data starts the file without waiting for lost papers.
 
 ## Data sources and generation
 - **Sentinel-1 radar** (Copernicus): flood mask. Before: 1 Aug to 10 Sep 2025. After: 22 Sep to 6 Oct 2025. A pixel is flagged when VV is below -16 dB, has dropped by more than 3 dB, and is not usually water.
