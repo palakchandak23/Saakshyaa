@@ -35,10 +35,11 @@ nav button.on{background:#12162b;color:#fff}
 </div>
 <div>
 <section><h3>Parcel and claim location</h3><div id="map"></div><small>Blue: parcel centre. Red: claimed geotag. Blue shading: radar flood mask from Earth Engine, if loaded.</small></section>
-<section><h3>Crop greenness (NDVI)</h3><div id="chart"></div></section>
+
 <section><h3>Verify this packet</h3><div id="qr"></div><p><a id="vlink" target="_blank">Open verify page</a></p><small id="hash" style="word-break:break-all"></small></section>
 </div>
 </main>
+<section class="np" style="margin:0 16px 16px"><h2>Crop history: before and after the flood</h2><div id="chart"></div></section>
 <section id="packet"><h2>Claim packet</h2><div id="pk"></div>
 <h3>Claim-preparation time (timed by the team, one sample claim)</h3>
 <p>Manual: <input id="tm" type="number" min="0" step="0.1" oninput="timing()"> min. With Saakshya: <input id="ts" type="number" min="0" step="0.1" oninput="timing()"> min. <b id="tr"></b></p>
@@ -79,15 +80,25 @@ async function show(id){
 }
 function chart(d){
   if(!d.length){$('chart').textContent='No clear optical readings for this parcel.';return}
-  const t=d.map(r=>Date.parse(r[0])),a=Math.min(...t),b=Math.max(...t);
-  const x=v=>35+(b>a?(v-a)/(b-a):.5)*350, y=v=>150-Math.max(0,v)*130;
-  const fx=v=>x(Math.min(b,Math.max(a,Date.parse(v))));
-  $('chart').innerHTML=`<svg viewBox="0 0 400 175" font-size="11">
-  <rect x="${fx('2025-09-22')}" y="10" width="${fx('2025-10-06')-fx('2025-09-22')}" height="140" fill="#cfe0f7"/><text x="${fx('2025-10-06')+3}" y="18">radar flood window</text>
-  ${[0,.4,1].map(v=>`<line x1="35" x2="385" y1="${y(v)}" y2="${y(v)}" stroke="#ccc" ${v===.4?'stroke-dasharray="4"':''}/><text x="8" y="${y(v)+4}">${v}</text>`).join('')}
-  <polyline fill="none" stroke="#1b7a3a" stroke-width="2" points="${d.map((r,i)=>x(t[i])+','+y(r[1])).join(' ')}"/>
-  ${d.map((r,i)=>`<circle cx="${x(t[i])}" cy="${y(r[1])}" r="4" fill="#1b7a3a"><title>${r[0]}: ${r[1]}</title></circle>`).join('')}
-  <text x="35" y="170">${d[0][0]}</text><text x="385" y="170" text-anchor="end">${d[d.length-1][0]}</text></svg>`;
+  const T=Date.parse, A=T('2025-09-22'), B=T('2025-10-06');
+  const a=T(d[0][0]), b=Math.max(T(d[d.length-1][0]),B);
+  const x=t=>50+(t-a)/(b-a||1)*920, y=v=>260-Math.max(0,v)*240;
+  const col=r=>T(r[0])<A?'#1b7a3a':T(r[0])<=B?'#1456c4':'#b36b00';
+  const pre=d.filter(r=>r[0]>='2025-08-01'&&r[0]<'2025-09-22'), post=d.filter(r=>r[0]>='2025-09-22'&&r[0]<='2025-10-31');
+  const avg=(rows,from,to,c,name)=>{if(!rows.length)return '';const m=rows.reduce((t,r)=>t+r[1],0)/rows.length;
+    return `<line x1="${x(Math.max(a,T(from)))}" x2="${x(Math.min(b,T(to)))}" y1="${y(m)}" y2="${y(m)}" stroke="${c}" stroke-width="3" stroke-dasharray="7 4"><title>${name} average ${m.toFixed(2)}</title></line>`};
+  let months='';for(let m=new Date(a);m.getTime()<=b;m.setUTCMonth(m.getUTCMonth()+1,1)){const t=m.getTime();months+=`<text x="${x(t)}" y="280">${m.toLocaleString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'})}</text>`}
+  const low=post.length?post.reduce((p,r)=>r[1]<p[1]?r:p):null, last=pre.length?pre[pre.length-1]:null;
+  const tag=(r,dy)=>r?`<text x="${x(T(r[0]))}" y="${y(r[1])+dy}" text-anchor="middle" font-weight="bold">${r[1].toFixed(2)}</text>`:'';
+  $('chart').innerHTML=`<svg viewBox="0 0 1000 290" font-size="12">
+  <rect x="${x(A)}" y="20" width="${x(B)-x(A)}" height="240" fill="#cfe0f7"/><text x="${x(A)}" y="14">radar flood window</text>
+  ${[0,.2,.4,.6,.8,1].map(v=>`<line x1="50" x2="970" y1="${y(v)}" y2="${y(v)}" stroke="#ddd"/><text x="20" y="${y(v)+4}">${v}</text>`).join('')}
+  <polyline fill="none" stroke="#999" points="${d.map(r=>x(T(r[0]))+','+y(r[1])).join(' ')}"/>
+  ${avg(pre,'2025-08-01','2025-09-21','#1b7a3a','Before')}${avg(post,'2025-09-22','2025-10-31','#b36b00','After')}
+  ${d.map(r=>`<circle cx="${x(T(r[0]))}" cy="${y(r[1])}" r="4" fill="${col(r)}"><title>${r[0]}: ${r[1]}</title></circle>`).join('')}
+  ${tag(last,18)}${tag(low,18)}${months}</svg>
+  <p><small>NDVI: higher means greener. Green dots: before the window. Blue: during. Orange: after. Dashed lines: averages for 1 Aug to 21 Sep and 22 Sep to 31 Oct. Gaps between dots are dates with no clear reading. Hover a dot for its date.</small></p>
+  <details><summary>Readings, Aug to Oct 2025</summary><p>${pre.concat(post).map(r=>`${r[0]}: <b>${r[1].toFixed(2)}</b>`).join(' · ')||'None'}</p></details>`;
 }
 const mean=a=>a.length?(a.reduce((t,r)=>t+r[1],0)/a.length).toFixed(2):'no clear reading';
 function cross(p){
