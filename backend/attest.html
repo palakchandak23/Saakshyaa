@@ -1,0 +1,21 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="font-family:sans-serif;max-width:420px;margin:auto;padding:16px">
+<h2>Attest claim __CLAIM__</h2><p><b>Prototype: use made-up details only.</b></p>
+<p>Role <select id="role"><option>neighbour</option><option>official</option></select></p>
+<p><input id="name" placeholder="Made-up name"></p><p><input id="phone" placeholder="Fake phone number"></p>
+<p><label><input type="checkbox" id="sim" checked> Use simulated location (near parcel)</label></p>
+<button onclick="send(true)">I confirm they farm this plot</button> <button onclick="send(false)">I disagree</button>
+<p id="msg"></p>
+<script>
+async function send(confirms){
+  if(!name_.value||!phone.value){msg.textContent="Enter a name and phone";return}
+  const post=async(loc)=>{
+    const r=await fetch("/claims/__CLAIM__/attest",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({role:role.value,name:name_.value,phone:phone.value,confirms,location:loc,simulated_location:sim.checked})});
+    msg.textContent=r.ok?"Recorded":(await r.json()).detail;
+  };
+  if(sim.checked){const p=await (await fetch("/claims/__CLAIM__")).json();post(p.parcel_centre)}
+  else navigator.geolocation.getCurrentPosition(g=>post([g.coords.latitude,g.coords.longitude]),()=>msg.textContent="Location unavailable");
+}
+const name_=document.getElementById("name");
+</script>

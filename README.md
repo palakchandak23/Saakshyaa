@@ -1,0 +1,80 @@
+# Saakshya (Team Parallax)
+
+Draft disaster-compensation claim files from satellite, parcel and attestation evidence.
+**The officer decides. Nothing is approved automatically.**
+
+Incursion 2027, Final Hour, FH03: Disaster Compensation Claim Reconstruction Using Geospatial Evidence.
+
+> Prototype. Farmers, parcels, claims, attestations and locations are synthetic or simulated.
+> No real personal data and no payments.
+
+## Features
+- Six evidence items, each marked present, missing or uncertain, with a reason and source
+- Crop history (NDVI) before and after the flood
+- Neighbour and official attestation page
+- Radar and optical cross-check, next-step suggestions, claims sorted by evidence count
+- Map overlay of the radar flood areas exported from Earth Engine (`data/flood_area.geojson`)
+- Printable claim packet listing evidence, gaps and uncertainties
+- Officer decision: approve, reject or need more evidence
+- SHA-256 hash chain with a QR verification page
+- Entry boxes for manual vs Saakshya claim-preparation time
+
+## Tech stack
+Python, FastAPI, Uvicorn, HTML/JavaScript, Leaflet, OpenStreetMap, qrcodejs, Google Earth Engine.
+
+## Setup (Windows)
+Install Python 3.13, download this repository, open a terminal in its folder and run:
+
+    cd backend
+    py -V:3.13 -m pip install -r requirements.txt
+    py -V:3.13 -m uvicorn main:app --reload
+
+Open http://127.0.0.1:8000/ (internet is needed for the map and QR code).
+To reset attestations and decisions, delete `data/state.json`.
+
+To scan the QR from a phone on the same Wi-Fi, add `--host 0.0.0.0` to the last command and open the dashboard using the computer's IPv4 address.
+
+## Data sources and generation
+- **Sentinel-1 radar** (Copernicus): flood mask. Before: 1 Aug to 10 Sep 2025. After: 22 Sep to 6 Oct 2025. A pixel is flagged when VV is below -16 dB, has dropped by more than 3 dB, and is not usually water.
+- **Sentinel-2** (Copernicus): NDVI per parcel, with cloudy pixels removed.
+- **JRC Global Surface Water:** removes usual water bodies.
+- **Map backgrounds:** OpenStreetMap, and Esri World Imagery (general imagery, not from the flood date).
+- **Area:** along the Sina river, Madha, Solapur.
+- **Synthetic data:** parcels are square areas placed around points chosen by the team (about 100 m wide; 16 m for the tiny plot P3). Farmer names and claims were written by hand for testing. Attestations are entered during the demo.
+
+Script: `satellite/gee_script.js`. Exports: `data/`.
+
+Contains modified Copernicus Sentinel data (2025).
+
+## Sample claims
+| Claim | Case tested |
+|---|---|
+| C1 | Stronger evidence; reaches 6/6 after 2 neighbour and 1 official confirmations |
+| C2 | Very small plot with weak satellite evidence |
+| C3 | Wrong claim location and no flood detected |
+
+## Must-show demo (sample parcel P1, claim C1)
+| Requirement | Where to see it |
+|---|---|
+| Crop history before and after the flood | NDVI chart and before/after averages in the claim packet |
+| Collected attestations | Attestation page; listed in the claim packet (2 neighbour, 1 official, all simulated) |
+| Claim packet with evidence | Claim packet section, printable as PDF |
+| Gaps and uncertainties | Listed separately in the claim packet, with next steps |
+| Evidence completeness | "X of 6 present" at the top of the claim and packet |
+| Claim-preparation time vs manual baseline | Time boxes under the claim packet |
+
+## Metrics
+- **Evidence completeness (C1):** 4 of 6 before attestations, 6 of 6 after.
+- **Claim-preparation time (estimated, not yet measured):** manual about 15 min, Saakshya about 3 min (about 80% less), for one synthetic claim (C1); time to collect attestations not included.
+- **Manual baseline:** a team member builds the same evidence, gaps and uncertainties list from the CSV files and claim notes, without the dashboard.
+- **Traceability:** every evidence item shows a source and time; events are hash-chained. The time on an evidence item is when the claim file was created.
+
+## Limitations
+- 10 m pixels are unreliable on very small plots.
+- Flood thresholds are not field-validated.
+- A change in NDVI does not by itself prove flood damage.
+- "Geotag present" only means a location was submitted; "parcel match" checks it.
+- Parcels are matched by distance to the centre point (60 m), not the full boundary.
+- No login or identity check. Phone numbers and locations can be faked.
+- The hash chain detects edits to stored events, but someone who can rewrite the whole file could rebuild it.
+- Data is stored in a local JSON file.

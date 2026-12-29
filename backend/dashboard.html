@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saakshya officer review</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f2f3f7;color:#12162b}
+header{background:#12162b;color:#fff;padding:12px 20px;border-bottom:4px solid #c9a227}
+header b{font-size:22px;font-family:Georgia,serif;margin-right:16px}
+.sim{background:#fdf1cc;padding:6px 20px}
+main{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section,nav{background:#fff;border:1px solid #d9dbe4;padding:14px}
+h2,h3{font-family:Georgia,serif;margin:0 0 8px}
+button{font:inherit;padding:8px 12px;border:1px solid #12162b;background:#fff;color:#12162b;cursor:pointer;margin:0 6px 6px 0}
+nav button{display:block;width:100%;text-align:left}
+nav button.on{background:#12162b;color:#fff}
+.item{border-left:6px solid;padding:4px 10px;margin:8px 0}
+.present{border-color:#1b7a3a}.missing{border-color:#b3261e}.uncertain{border-color:#c98a00}
+.item small{display:block;color:#555}
+#map{height:260px}#chart svg{width:100%}textarea{width:100%;box-sizing:border-box;font:inherit;margin:6px 0}
+#packet{margin:0 16px 16px}#packet li{margin:2px 0}input{font:inherit;width:6em}
+@media print{body{background:#fff}header,main,.np{display:none}#packet{margin:0;border:0}}
+</style>
+<header><b>Saakshya</b>Draft claim files. The officer decides.</header>
+<div class="sim">Prototype: farmers, parcels, claims, attestations and locations are synthetic or simulated.</div>
+<main>
+<nav><p>Strongest evidence first</p><div id="list"></div></nav>
+<div>
+<section><h2 id="title">Loading</h2><p id="score"></p><div id="items"></div>
+<p><a id="attest" target="_blank">Open attestation page</a> · <button onclick="show(cur)">Refresh</button></p></section>
+<section><h3>Officer decision</h3><textarea id="note" placeholder="Reason for your decision"></textarea>
+<button onclick="decide('approve')">Approve</button><button onclick="decide('need_more')">Need more evidence</button><button onclick="decide('reject')">Reject</button>
+<p id="log"></p></section>
+</div>
+<div>
+<section><h3>Parcel and claim location</h3><div id="map"></div><small>Blue: parcel centre. Red: claimed geotag. Blue shading: radar flood mask from Earth Engine, if loaded.</small></section>
+<section><h3>Crop greenness (NDVI)</h3><div id="chart"></div></section>
+<section><h3>Verify this packet</h3><div id="qr"></div><p><a id="vlink" target="_blank">Open verify page</a></p><small id="hash" style="word-break:break-all"></small></section>
+</div>
+</main>
+<section id="packet"><h2>Claim packet</h2><div id="pk"></div>
+<h3>Claim-preparation time (timed by the team, one sample claim)</h3>
+<p>Manual: <input id="tm" type="number" min="0" step="0.1" oninput="timing()"> min. With Saakshya: <input id="ts" type="number" min="0" step="0.1" oninput="timing()"> min. <b id="tr"></b></p>
+<button class="np" onclick="print()">Print or save as PDF</button></section>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let cur='C1',map,layer;
+async function show(id){
+  cur=id;
+  const list=await (await fetch('/claims')).json(), p=await (await fetch('/claims/'+id)).json();
+  $('list').innerHTML=[...list].sort((a,b)=>b.present-a.present).map(c=>`<button class="${c.id===id?'on':''}" onclick="show('${c.id}')">${c.id} · ${esc(c.farmer)}<br>${c.present}/6 present</button>`).join('');
+  $('title').textContent=`${id}: ${p.farmer}, parcel ${p.parcel}`;
+  const n=s=>p.evidence.filter(i=>i.status===s).length;
+  $('score').textContent=`${n('present')} of 6 present, ${n('uncertain')} uncertain, ${n('missing')} missing`;
+  const order={missing:0,uncertain:1,present:2};
+  $('items').innerHTML=[...p.evidence].sort((a,b)=>order[a.status]-order[b.status]).map(i=>
+    `<div class="item ${i.status}"><b>${i.item.replace(/_/g,' ')}</b>: ${i.status}<small>${esc(i.reason)}. Source: ${esc(i.source)}, ${esc(i.time)}</small>${nextStep(i)}</div>`).join('');
+  $('attest').href='/attest/'+id;
+  $('log').innerHTML=p.events.filter(e=>e.kind==='decision').map(e=>`${esc(e.time)}: <b>${esc(e.data.decision)}</b> ${esc(e.data.note)}`).join('<br>')||'No decision yet.';
+  chart(p.satellite.ndvi);
+  packet(p);
+  const url=`${location.origin}/check/${id}?h=${p.final_hash}`;
+  $('qr').innerHTML='';
+  if(window.QRCode)new QRCode($('qr'),{text:url,width:170,height:170,correctLevel:QRCode.CorrectLevel.L});
+  $('vlink').href=url;$('hash').textContent='SHA-256: '+p.final_hash;
+  if(window.L){
+    if(!map){map=L.map('map');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);layer=L.layerGroup().addTo(map);
+      const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Imagery © Esri'});
+      const street=Object.values(map._layers).find(l=>l.getTileUrl);
+      L.control.layers({'Street':street,'Satellite (not flood-date)':sat}).addTo(map);
+      fetch('/flood.geojson').then(r=>r.ok?r.json():null).then(g=>{if(g)L.geoJSON(g,{style:{color:'#0047ff',weight:1,fillOpacity:.45}}).addTo(map).bringToBack()})}
+    layer.clearLayers();
+    L.circleMarker(p.parcel_centre,{radius:14,color:'#1456c4'}).addTo(layer);
+    L.circleMarker(p.geotag,{radius:6,color:'#b3261e'}).addTo(layer);
+    map.fitBounds([p.parcel_centre,p.geotag],{maxZoom:16,padding:[30,30]});
+  }
+}
+function chart(d){
+  if(!d.length){$('chart').textContent='No clear optical readings for this parcel.';return}
+  const t=d.map(r=>Date.parse(r[0])),a=Math.min(...t),b=Math.max(...t);
+  const x=v=>35+(b>a?(v-a)/(b-a):.5)*350, y=v=>150-Math.max(0,v)*130;
+  const fx=v=>x(Math.min(b,Math.max(a,Date.parse(v))));
+  $('chart').innerHTML=`<svg viewBox="0 0 400 175" font-size="11">
+  <rect x="${fx('2025-09-22')}" y="10" width="${fx('2025-10-06')-fx('2025-09-22')}" height="140" fill="#cfe0f7"/><text x="${fx('2025-10-06')+3}" y="18">radar flood window</text>
+  ${[0,.4,1].map(v=>`<line x1="35" x2="385" y1="${y(v)}" y2="${y(v)}" stroke="#ccc" ${v===.4?'stroke-dasharray="4"':''}/><text x="8" y="${y(v)+4}">${v}</text>`).join('')}
+  <polyline fill="none" stroke="#1b7a3a" stroke-width="2" points="${d.map((r,i)=>x(t[i])+','+y(r[1])).join(' ')}"/>
+  ${d.map((r,i)=>`<circle cx="${x(t[i])}" cy="${y(r[1])}" r="4" fill="#1b7a3a"><title>${r[0]}: ${r[1]}</title></circle>`).join('')}
+  <text x="35" y="170">${d[0][0]}</text><text x="385" y="170" text-anchor="end">${d[d.length-1][0]}</text></svg>`;
+}
+const mean=a=>a.length?(a.reduce((t,r)=>t+r[1],0)/a.length).toFixed(2):'no clear reading';
+function cross(p){
+  const d=p.satellite.ndvi, before=d.filter(r=>r[0]>='2025-08-01'&&r[0]<'2025-09-22'), after=d.filter(r=>r[0]>='2025-09-22'&&r[0]<='2025-10-31');
+  if(!before.length||!after.length)return 'Cannot check: no clear optical reading before or after the flood window.';
+  const drop=before.reduce((t,r)=>t+r[1],0)/before.length-Math.min(...after.map(r=>r[1]));
+  const flood=p.satellite.flood_share>0, fell=drop>=0.1;
+  const facts=`Radar: ${(p.satellite.flood_share*100).toFixed(0)}% of parcel flagged. NDVI: lowest later reading is ${Math.abs(drop).toFixed(2)} ${drop>=0?'below':'above'} the earlier average.`;
+  return (flood===fell?(flood?'AGREE: both suggest damage. ':'AGREE: neither suggests damage. '):'DISAGREE: officer should check. ')+facts+' (The 0.1 drop threshold is untested; harvest can also lower NDVI.)';
+}
+const NEXT={crop_history:'Field visit or records from another season',flood_extent:'Field visit or dated ground photos',parcel_match:'Re-capture the location on the plot',geotag:'Capture a location on the plot',neighbour_attestation:'Get 2 independent nearby neighbour confirmations; officer resolves any disagreement',official_attestation:'Get the village official to attest'};
+const nextStep=i=>i.status==='present'?'':`<small><b>Next:</b> ${NEXT[i.item]}</small>`;
+function packet(p){
+  const d=p.satellite.ndvi, before=d.filter(r=>r[0]>='2025-08-01'&&r[0]<'2025-09-22'), after=d.filter(r=>r[0]>='2025-09-22'&&r[0]<='2025-10-31');
+  const list=s=>'<ul>'+(p.evidence.filter(i=>i.status===s).map(i=>`<li><b>${i.item.replace(/_/g,' ')}</b>: ${esc(i.reason)} (${esc(i.source)})${nextStep(i)}</li>`).join('')||'<li>None</li>')+'</ul>';
+  const att=p.events.filter(e=>e.kind==='attestation').map(e=>`<li>${esc(e.data.role)} ${esc(e.data.name)}: <b>${e.data.confirms?'confirms':'disagrees'}</b>, ${esc(e.time)}${e.data.simulated_location?', simulated location':''}</li>`).join('')||'<li>None collected</li>';
+  const dec=p.events.filter(e=>e.kind==='decision').map(e=>`<li>${esc(e.data.decision)}: ${esc(e.data.note)}, ${esc(e.time)}</li>`).join('')||'<li>Pending</li>';
+  $('pk').innerHTML=`<p>Claim ${p.claim_id}, ${esc(p.farmer)}, parcel ${p.parcel}. Synthetic claim.</p>
+  <p><b>Evidence completeness: ${p.evidence.filter(i=>i.status==='present').length} of 6 present</b></p>
+  <h3>Crop history (mean NDVI)</h3><p>Before (1 Aug to 21 Sep 2025): ${mean(before)}, ${before.length} readings. After (22 Sep to 31 Oct 2025): ${mean(after)}, ${after.length} readings. Flooded share of parcel: ${(p.satellite.flood_share*100).toFixed(0)}%.</p>
+  <h3>Radar and optical cross-check</h3><p>${cross(p)}</p>
+  <h3>Attestations</h3><ul>${att}</ul>
+  <h3>Evidence</h3>${list('present')}<h3>Gaps</h3>${list('missing')}<h3>Uncertainties</h3>${list('uncertain')}
+  <h3>Limitations</h3><p>Parcels, claims and attestations are synthetic or simulated. 10 m pixels are unreliable on tiny plots. Flood thresholds are not field-validated. An NDVI change alone does not prove flood damage.</p>
+  <h3>Officer decision</h3><ul>${dec}</ul><p style="word-break:break-all">SHA-256: ${p.final_hash}</p>`;
+  $('tm').value=localStorage.getItem('tm'+p.claim_id)||'';$('ts').value=localStorage.getItem('ts'+p.claim_id)||'';timing();
+}
+function timing(){
+  const m=$('tm').value,t=$('ts').value;
+  localStorage.setItem('tm'+cur,m);localStorage.setItem('ts'+cur,t);
+  $('tr').textContent=m>0&&t>0?`Difference: ${(m-t).toFixed(1)} min (${Math.round((m-t)/m*100)}% less)`:'Not yet measured. Team estimate only: manual about 15 min, Saakshya about 3 min.';
+}
+async function decide(decision){
+  const note=$('note').value.trim();
+  if(!note){$('log').textContent='Write a reason first.';return}
+  await fetch(`/claims/${cur}/decision`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision,note})});
+  $('note').value='';show(cur);
+}
+show(cur);
+</script></html>

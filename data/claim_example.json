@@ -1,0 +1,16 @@
+{
+  "claim_id": "C1",
+  "synthetic": true,
+  "farmer_name": "Test Farmer A",
+  "parcel_id": "P1",
+  "claim_geotag": {"lat": 18.0005, "lon": 75.6005},
+  "evidence": [
+    {"item": "crop_history", "status": "missing", "reason": "", "source": "Sentinel-2", "timestamp": null},
+    {"item": "flood_extent", "status": "missing", "reason": "", "source": "Sentinel-1", "timestamp": null},
+    {"item": "parcel_match", "status": "missing", "reason": "", "source": "synthetic parcel", "timestamp": null},
+    {"item": "geotag", "status": "missing", "reason": "", "source": "synthetic claim", "timestamp": null},
+    {"item": "neighbour_attestation", "status": "missing", "reason": "", "source": "simulated", "timestamp": null},
+    {"item": "official_attestation", "status": "missing", "reason": "", "source": "simulated", "timestamp": null}
+  ],
+  "decision": null
+}
