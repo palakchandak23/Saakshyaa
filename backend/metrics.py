@@ -2,10 +2,12 @@
 import csv
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from statistics import median
 
 REQUIRED = ["crop_history", "flood_extent", "parcel_match", "geotag",
             "neighbour_attestation", "official_attestation"]
+TIMINGS = Path(__file__).parent / "timings.csv"
 
 
 def completeness(items):
@@ -19,17 +21,19 @@ def completeness(items):
 
 
 @contextmanager
-def timer(claim_id, method, path="timings.csv"):
+def timer(claim_id, method, path=TIMINGS):
     """Append one timing row. method is "saakshya" or "manual"."""
     start = time.perf_counter()
     yield
     seconds = time.perf_counter() - start  # skipped if the build fails
     with open(path, "a", newline="") as f:
-        csv.writer(f).writerow([claim_id, method, round(seconds, 2)])
+        csv.writer(f).writerow([claim_id, method, round(seconds, 4)])
 
 
-def compare(path="timings.csv"):
+def compare(path=TIMINGS):
     """Compare only claims timed with both methods (latest run of each)."""
+    if not Path(path).exists():
+        return None
     times = {"manual": {}, "saakshya": {}}
     with open(path, newline="") as f:
         for claim_id, method, seconds in csv.reader(f):
