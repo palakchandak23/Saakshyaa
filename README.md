@@ -24,6 +24,7 @@ Who is affected: small, marginal, tenant and sharecropper farmers, women farmers
 - Map overlay of the radar flood areas exported from Earth Engine (`data/flood_area.geojson`)
 - Printable claim packet listing evidence, gaps and uncertainties
 - Officer decision: approve, reject or need more evidence
+- Field Photo Proof: phone photo with GPS, checked against the parcel and added to the hash chain (supporting evidence only)
 - SHA-256 hash chain with a QR verification page
 - Entry boxes for manual vs Saakshya claim-preparation time
 
@@ -41,6 +42,22 @@ Open http://127.0.0.1:8000/ (internet is needed for the map and QR code).
 To reset attestations and decisions, delete `data/state.json`.
 
 To scan the QR from a phone on the same Wi-Fi, add `--host 0.0.0.0` to the last command and open the dashboard using the computer's IPv4 address.
+
+## Field Photo Proof
+Phone location works only over HTTPS. With the app running, open a second terminal:
+
+    winget install --id Cloudflare.cloudflared
+
+Open a new terminal after installing, then run:
+
+    cloudflared tunnel --url http://localhost:8000
+
+Open the printed `https://....trycloudflare.com` address on the computer, pick a claim and scan the photo QR with the phone. Allow location, take the photo, send, then press Refresh on the dashboard. Anyone with that address can use the whole dashboard, so close the tunnel after the demo.
+
+- Parcels are squares about 100 m wide (P3: 16 m). The result is Uncertain when the GPS error could cross the edge.
+- To test at your venue, set `TEST_CENTRE = (lat, lon)` in `backend/main.py` and restart. Claim T1 appears. Changing the venue restarts T1.
+- Photos are saved in `data/photos/`. To reset, delete `data/state.json` and `data/photos/`.
+- Limits: location can be faked, a gallery image may be accepted, and only identical files count as duplicates.
 
 ## Solution
 

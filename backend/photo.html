@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field photo</title>
+<body style="font-family:sans-serif;max-width:420px;margin:auto;padding:16px">
+<h2>Field photo for claim __CLAIM__</h2><p><b>Prototype.</b> Stand on the plot. Do not photograph people.</p>
+<p id="gps">Waiting for location. Allow it when asked.</p>
+<p><input type="file" id="file" accept="image/jpeg,image/png" capture="environment"></p>
+<button id="btn" style="font-size:18px;padding:10px 16px">Send photo</button>
+<p id="msg"></p>
+<script>
+const $=id=>document.getElementById(id);
+let fix=null;
+if(!window.isSecureContext)$('gps').textContent='Location needs HTTPS. Open this page through the tunnel address.';
+else if(!navigator.geolocation)$('gps').textContent='This browser has no location support.';
+else navigator.geolocation.watchPosition(
+  g=>{fix=g;$('gps').textContent=`Location ready, accuracy about ${Math.round(g.coords.accuracy)} m. Smaller is better.`},
+  e=>{fix=null;$('gps').textContent='Location unavailable: '+e.message},
+  {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+$('btn').onclick=()=>{
+  const f=$('file').files[0];
+  if(!f){$('msg').textContent='Take a photo first.';return}
+  if(!fix){$('msg').textContent='No location yet.';return}
+  if(Date.now()-fix.timestamp>120000){$('msg').textContent='Location is old. Reload the page and try again.';return}
+  const reader=new FileReader(), c=fix.coords;
+  reader.onload=async()=>{
+    $('btn').disabled=true;$('msg').textContent='Sending...';
+    try{
+      const r=await fetch('/claims/__CLAIM__/photo',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({image:reader.result.split(',')[1],lat:c.latitude,lon:c.longitude,accuracy:c.accuracy})});
+      const d=await r.json();
+      $('msg').textContent=r.ok?`Saved: ${d.result}${d.result==='Outside parcel'?` (${d.distance_m} m)`:''}`:(typeof d.detail==='string'?d.detail:'The server rejected the input.');
+    }catch(e){$('msg').textContent='Could not send. Check the connection and try again.'}
+    $('btn').disabled=false;
+  };
+  reader.readAsDataURL(f);
+};
+</script>
