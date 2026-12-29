@@ -55,10 +55,15 @@ Every item carries a source. The packet lists what is present, what is missing a
 
 ## Key features
 **Gap-first review:** missing and uncertain evidence is shown up front.
+
 **Radar and optical cross-check:** radar sees flooding through cloud, NDVI shows vegetation, and disagreement lowers confidence.
+
 **Tenant-friendly proof:** attestations link a cultivator to a plot when no title or record exists.
+
 **Collusion-resistant attestation:** quorum, independence and geotag-distance checks.
+
 **Tamper-evident record:** hash-chained events with QR verification.
+
 **Evidence before the field visit:** satellite data starts the file without waiting for lost papers.
 
 ## Data sources and generation
